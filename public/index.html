@@ -74,8 +74,9 @@ label{display:grid;gap:2px;font-size:14px;color:var(--mute)}
         <li>Slotların hepsi dolu ve hiçbiri işe yaramıyorsa sıkışırsın. <b>+Slot</b> yeni bir slot açar: her bölümde 1 hakkın var, 21. bölümden sonra 2, 41. bölümden sonra 3.</li>
         <li>Bonuslar: <b>Seç</b> sütunun ortasından istediğin makarayı alır, <b>Geri koy</b> slottaki bir makarayı sütununa geri gönderir. İkisinden 2’şer hakla başlarsın, her bölümü geçince birer, her yeni gün oyunu açınca 3’er tane daha kazanırsın.</li>
       </ol>
+      <p class="small">30. bölümden sonra her 10 bölümde bir ünlü bir tablo, 25’ten sonra her 10 bölümde bir uzun halı gelir. Gelen makara sırası 31. bölümde 6’ya, 61. bölümde 7’ye çıkar.</p>
       <p class="small">Büyüteç: fareyle desenin üzerine gel; telefonda desene basılı tutup parmağını gezdir.</p>
-      <p class="small">Klavye: 1–5 sütun seçer, R yeniden başlatır.</p>
+      <p class="small">Klavye: 1–7 sütun seçer, R yeniden başlatır.</p>
     </section>
 
     <section class="card">
@@ -118,6 +119,8 @@ label{display:grid;gap:2px;font-size:14px;color:var(--mute)}
   </aside>
 </div>
 
+<script src="/art.js"></script>
+<script src="/levels.js"></script>
 <script src="/vendor/phaser-3.80.1.min.js"></script>
 <script>
 {
@@ -133,6 +136,8 @@ const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth
 const dailyGift=()=>{const t=today();if(t<=G.day)return false;G.day=t;G.bonus.pick+=3;G.bonus.back+=3;saveBonus();try{localStorage.setItem('yunCoz.day',t)}catch(e){}return true};
 // bölüm başına slot hakkı: 1-20 → 1, 21-40 → 2, 41+ → 3
 const MAXS=8,slotRights=n=>Math.min(3,1+Math.floor((n-1)/20));
+// gelen makara sırası: 1-30 → 5, 31-60 → 6, 61+ → 7
+const colCount=n=>Math.min(7,5+Math.floor((n-1)/30));
 const saveBonus=()=>{try{localStorage.setItem('yunCoz.bonus',JSON.stringify(G.bonus))}catch(e){}};
 
 /* ---------- yardımcılar ---------- */
@@ -140,7 +145,8 @@ const mul=a=>()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.i
 const hexInt=h=>parseInt(h.slice(1),16);
 const toHex=(r,g,b)=>'#'+[r,g,b].map(v=>Math.max(0,Math.min(255,Math.round(v))).toString(16).padStart(2,'0')).join('');
 const mix=(a,b,t)=>{const A=hexInt(a),B=hexInt(b);return toHex(((A>>16)&255)*(1-t)+((B>>16)&255)*t,((A>>8)&255)*(1-t)+((B>>8)&255)*t,(A&255)*(1-t)+(B&255)*t)};
-const colX=i=>72+i*144, rowY=j=>818+j*98;
+// n sütunun x konumu
+const colW=n=>n<=5?144:700/n, colX=(i,n)=>360+(i-(n-1)/2)*colW(n), rowY=j=>818+j*98;
 
 function compact(g,pal){
   const cnt=new Array(pal.length).fill(0);for(const c of g)cnt[c]++;
@@ -234,83 +240,289 @@ function genFair(W,H,k,rng){
   return g;
 }
 
+/* ---------- bölüm üretimi: figürler ---------- */
+// Birimler resim yüksekliğine göre, x ortadan ölçülür; böylece her boyutta aynı şekil çıkar.
+const FIGS=[
+ {t:'Ay',p:['#1f3b73','#2c4f94','#ffd23f','#f3efe6','#f2a541','#86c3d6'],bg:'dalga',d:(E,P,S)=>{
+   for(const[x,y]of[[-.44,.16],[-.3,.42],[.4,.14],[.46,.44],[.02,.1],[-.48,.62]]){P([[x,y-.045],[x+.014,y],[x,y+.045],[x-.014,y]],3);P([[x-.045,y],[x,y-.014],[x+.045,y],[x,y+.014]],3)}
+   S((x,y)=>Math.hypot(x+.02,y-.45)<.3&&Math.hypot(x-.12,y-.38)>.26,2);
+   S((x,y)=>Math.hypot(x+.02,y-.45)<.3&&Math.hypot(x-.09,y-.4)>.29&&Math.hypot(x-.12,y-.38)>.26&&Math.hypot(x+.02,y-.45)>.265,4);
+   for(const[x,y,r]of[[-.36,.86,.11],[-.22,.82,.14],[-.07,.88,.1],[.26,.9,.1],[.4,.85,.13]])E(x,y,r,r*.75,3);
+   S((x,y)=>y>.93,5)}},
+ {t:'Tavşan',p:['#86c3d6','#a9d8e6','#f3efe6','#f29bb0','#222428','#5b9c3e','#f28c1c','#d8d0c4'],bg:'puan',d:(E,P,S)=>{
+   S((x,y)=>y>.82+.02*Math.sin(x*14),5);
+   E(-.11,.2,.065,.19,2,-.12);E(.11,.2,.065,.19,2,.12);E(-.11,.21,.032,.14,3,-.12);E(.11,.21,.032,.14,3,.12);
+   E(0,.74,.23,.2,7);E(0,.76,.15,.16,2);E(0,.46,.21,.17,2);
+   E(-.085,.43,.026,.036,4);E(.085,.43,.026,.036,4);E(-.14,.51,.036,.024,3);E(.14,.51,.036,.024,3);E(0,.495,.024,.017,3);
+   P([[-.008,.51],[.008,.51],[.008,.55],[-.008,.55]],4);E(-.13,.92,.085,.04,2);E(.13,.92,.085,.04,2);
+   P([[.3,.62],[.38,.62],[.35,.86],[.33,.86]],6);P([[.3,.62],[.29,.52],[.34,.58],[.39,.51],[.38,.62]],5)}},
+ {t:'Kedi',p:['#7c4dad','#9166c0','#f28c1c','#f3efe6','#222428','#9bd63a','#f29bb0','#c9660f'],bg:'cizgi',d:(E,P,S)=>{
+   P([[-.31,.46],[-.29,.1],[-.06,.28]],2);P([[.31,.46],[.29,.1],[.06,.28]],2);P([[-.26,.34],[-.255,.18],[-.13,.28]],6);P([[.26,.34],[.255,.18],[.13,.28]],6);
+   E(0,1.02,.27,.24,2);E(0,.5,.33,.27,2);E(0,.62,.17,.12,3);
+   for(const x of[-.09,0,.09])P([[x-.022,.24],[x+.022,.24],[x,.37]],7);
+   for(const s of[-1,1]){E(s*.14,.46,.062,.07,5);E(s*.14,.46,.022,.062,4);P([[s*.2,.5],[s*.33,.47],[s*.33,.53]],7);
+     for(const k of[0,1])P([[s*.13,.61+k*.035],[s*.42,.57+k*.075],[s*.42,.583+k*.075]],4)}
+   P([[-.035,.56],[.035,.56],[0,.6]],6);P([[-.008,.6],[.008,.6],[.008,.66],[-.008,.66]],4)}},
+ {t:'Balık',p:['#24679b','#2f7bb5','#f28c1c','#f3efe6','#222428','#ffd23f','#2e9e44','#e9d8a6'],bg:'dalga',d:(E,P,S)=>{
+   S((x,y)=>y>.88+.015*Math.sin(x*20),7);
+   for(const x of[-.48,-.4,.42,.5])S((a,y)=>y>.5+Math.abs(x)*.2&&y<.92&&Math.abs(a-x-.02*Math.sin(y*30))<.016,6);
+   P([[.2,.5],[.45,.28],[.4,.5],[.45,.72]],5);P([[-.08,.3],[.06,.14],[.16,.34]],5);P([[-.04,.7],[.08,.84],[.12,.66]],5);
+   S((x,y)=>{const q=((x+.05)/.31)**2+((y-.5)/.22)**2;return q<1},2);
+   S((x,y)=>((x+.05)/.31)**2+((y-.5)/.22)**2<1&&(Math.abs(x+.12-.3*(y-.5)**2)<.035||Math.abs(x-.1-.3*(y-.5)**2)<.035),3);
+   E(-.24,.45,.045,.045,3);E(-.25,.45,.022,.024,4);for(const[x,y,r]of[[-.42,.36,.025],[-.38,.24,.034],[-.44,.13,.022]])E(x,y,r,r,3)}},
+ {t:'Kelebek',p:['#a5cf4c','#b9dc6c','#d0407a','#ffd23f','#222428','#7c4dad','#f3efe6'],bg:'puan',d:(E,P,S)=>{
+   for(const s of[-1,1]){E(s*.23,.34,.22,.2,4,s*.5);E(s*.23,.34,.19,.17,2,s*.5);E(s*.18,.68,.16,.17,4,-s*.5);E(s*.18,.68,.13,.14,5,-s*.5);
+     E(s*.27,.31,.085,.08,3);E(s*.27,.31,.04,.04,6);E(s*.2,.7,.055,.06,3);E(s*.36,.46,.03,.03,6);
+     P([[s*.008,.26],[s*.1,.08],[s*.12,.09],[s*.025,.28]],4);E(s*.115,.085,.022,.022,4)}
+   E(0,.52,.032,.27,4)}},
+ {t:'Laleler',p:['#f3efe6','#e6dccb','#c62f2f','#e8413c','#2e7d4f','#5b9c3e','#ffd23f'],bg:'kare',d:(E,P,S)=>{
+   S((x,y)=>y>.9,4);
+   for(const[x,y]of[[-.32,.42],[0,.28],[.32,.42]]){P([[x-.013,y],[x+.013,y],[x+.013,.92],[x-.013,.92]],4);
+     P([[x,.9],[x-.13,.58],[x-.09,.6],[x+.01,.8]],5);P([[x,.9],[x+.13,.55],[x+.09,.57],[x-.01,.8]],5);
+     E(x,y,.1,.13,2);P([[x-.1,y],[x-.12,y-.2],[x-.02,y-.06]],2);P([[x+.1,y],[x+.12,y-.2],[x+.02,y-.06]],2);P([[x-.055,y],[x,y-.22],[x+.055,y]],3);E(x,y+.02,.05,.09,3);E(x,y+.1,.03,.02,6)}}},
+ {t:'Ev',p:['#89d3e8','#a5dfef','#e8413c','#f7e3bd','#7a4a2b','#5b9c3e','#ffd23f','#f3efe6'],bg:'cizgi',d:(E,P,S)=>{
+   E(.4,.15,.08,.08,6);for(const[x,y,r]of[[-.42,.18,.06],[-.34,.15,.08],[-.25,.19,.055]])E(x,y,r,r*.7,7);
+   E(-.3,.86,.5,.16,5);S((x,y)=>y>.8,5);
+   P([[.13,.16],[.2,.16],[.2,.4],[.13,.4]],4);P([[-.24,.45],[.24,.45],[.24,.84],[-.24,.84]],3);P([[-.31,.48],[0,.18],[.31,.48]],2);
+   P([[-.05,.6],[.06,.6],[.06,.84],[-.05,.84]],4);E(.04,.73,.011,.011,6);
+   for(const x of[-.16,.16]){P([[x-.055,.54],[x+.055,.54],[x+.055,.66],[x-.055,.66]],7);P([[x-.042,.555],[x-.006,.555],[x-.006,.645],[x-.042,.645]],6);P([[x+.006,.555],[x+.042,.555],[x+.042,.645],[x+.006,.645]],6)}
+   P([[-.44,.62],[-.41,.62],[-.41,.86],[-.44,.86]],4);E(-.425,.52,.1,.13,5);for(const[x,y]of[[-.46,.48],[-.39,.53],[-.44,.59]])E(x,y,.018,.018,2);
+   P([[-.03,.84],[.04,.84],[.12,1],[-.1,1]],3)}},
+ {t:'Baykuş',p:['#163d2a','#1f5038','#a8703a','#7a4a2b','#f3efe6','#ffd23f','#222428','#f28c1c'],bg:'yildiz',d:(E,P,S)=>{
+   P([[-.6,.86],[.6,.82],[.6,.89],[-.6,.93]],3);P([[-.24,.34],[-.24,.1],[-.04,.24]],3);P([[.24,.34],[.24,.1],[.04,.24]],3);
+   E(0,.55,.27,.34,2);E(-.23,.6,.08,.23,3,.15);E(.23,.6,.08,.23,3,-.15);E(0,.69,.16,.19,4);
+   for(let r=0;r<4;r++)for(let i=-2;i<=2;i++){const x=(i+(r%2?.5:0))*.062,y=.58+r*.07;if((x/.14)**2+((y-.69)/.17)**2<1)P([[x-.02,y],[x+.02,y],[x,y+.035]],2)}
+   for(const s of[-1,1]){E(s*.115,.36,.112,.112,4);E(s*.11,.36,.075,.075,5);E(s*.1,.36,.038,.042,6);for(const k of[-1,0,1])E(s*.1+k*.035,.885,.018,.03,7)}
+   P([[-.035,.42],[.035,.42],[0,.52]],7)}}
+];
+function genFig(f,W,H,rng){
+  const g=new Uint8Array(W*H),ph=rng()*6,q=.085+rng()*.05,flip=rng()<.5?-1:1;
+  const S=(t,c)=>{for(let y=0;y<H;y++)for(let x=0;x<W;x++)if(t(flip*(x+.5-W/2)/H,(y+.5)/H))g[y*W+x]=c};
+  const E=(cx,cy,rx,ry,c,a=0)=>{const s=Math.sin(a),k=Math.cos(a);S((x,y)=>{const u=x-cx,v=y-cy;return((u*k+v*s)/rx)**2+((v*k-u*s)/ry)**2<=1},c)};
+  const P=(p,c)=>S((x,y)=>{let i=false;for(let a=0,b=p.length-1;a<p.length;b=a++)if(p[a][1]>y!==p[b][1]>y&&x<(p[b][0]-p[a][0])*(y-p[a][1])/(p[b][1]-p[a][1])+p[a][0])i=!i;return i},c);
+  S({dalga:(x,y)=>Math.floor((y+.02*Math.sin(x*9+ph))/q)%2===0,cizgi:(x,y)=>Math.floor((x+y+4)/q)%2===0,kare:(x,y)=>(Math.floor((x+4)/q)+Math.floor(y/q))%2===0,
+    puan:(x,y)=>{const r=Math.floor(y/q),u=((x+4+(r%2)*q/2)%q)/q-.5,v=(y%q)/q-.5;return u*u+v*v<.07},
+    yildiz:(x,y)=>{const r=Math.floor(y/q),u=((x+4+(r%2)*q/2)%q)/q-.5,v=(y%q)/q-.5;return Math.abs(u)+Math.abs(v)<.22}}[f.bg],1);
+  f.d(E,P,S);
+  return g;
+}
+
+/* ---------- bölüm üretimi: motifli uzun halı ---------- */
+const RUG=['#9e2424','#1f355e','#f1e6cf','#d99a2b','#2f6b4f','#26201f','#3f9aa0','#d9622b'];
+const RUGM={
+  koc:['XX.....XX','X.X...X.X','X..X.X..X','....X....','...XXX...','....X....','X..X.X..X','X.X...X.X','XX.....XX'],
+  eli:['....X....','...XXX...','....X....','XX.XXX.XX','X.XXXXX.X','XXX.X.XXX','...XXX...','..XXXXX..','.XXXXXXX.'],
+  yildiz:['X...X...X','.X..X..X.','..X.X.X..','...XXX...','XXXXXXXXX','...XXX...','..X.X.X..','.X..X..X.','X...X...X'],
+  goz:['....X....','..XXXXX..','.XX...XX.','XX..X..XX','X..XXX..X','XX..X..XX','.XX...XX.','..XXXXX..','....X....']
+};
+function genRug(W,H,rng){
+  const g=new Uint8Array(W*H),mid=(W-1)/2,B=13,names=Object.keys(RUGM),fw=mid-B; // B: bordür kalınlığı
+  const segs=[];let y=B+3;const end=H-B-3;
+  // her halı kendi 6 rengiyle dokunur: krem, siyah ve bu dörtlü; bordür de aynı renkleri kullanır
+  const four=[[0,1,3,6],[0,1,3,4],[7,1,3,4],[0,6,3,1],[7,6,1,0]][Math.floor(rng()*5)],set=[...four,5];
+  const pick=(no)=>{let c;do c=set[Math.floor(rng()*5)];while(no.includes(c));return c};
+  let last=-1;
+  const L=end-y,N=Math.max(2,Math.round((L+11)/(W*.6+11))); // N madalyon, aralarında 11 satırlık şerit
+  for(let i=0;i<2*N-1;i++){
+    const big=i%2===0,n=big?Math.round((L-11*(N-1)-(y-B-3-11*(i/2))) / (N-i/2)):11;
+    const bg=pick([last,2]),a=pick([bg,2]),b=pick([bg,a]),c=pick([a,b]);last=bg;
+    segs.push({y,n,big,bg,a,b,c,m:names[Math.floor(rng()*4)],m2:names[Math.floor(rng()*4)],k:Math.floor(rng()*3),t:Math.floor(rng()*3)});y+=n;
+  }
+  const bit=(m,u,v)=>u>=0&&u<9&&v>=0&&v<9&&RUGM[m][v][u]==='X';
+  const bc=rng()<.5?[four[0],four[2]]:[four[1],four[2]];
+  let si=0;
+  for(let r=0;r<H;r++){
+    while(si<segs.length-1&&r>=segs[si].y+segs[si].n)si++;
+    const s=segs[si];
+    for(let x=0;x<W;x++){
+      const u=Math.abs(x-mid),e=Math.min(r,H-1-r),d=Math.min(mid-u,e-3);let c;
+      if(e<3)c=x%3===0?3:2; // saçak
+      else if(d<2)c=bc[0];
+      else if(d<11){ // bordür: iç içe baklavalar
+        const al=mid-u<=e-3?r:Math.round(u),z=Math.abs(al%12-6),w=Math.abs(d-6);
+        c=z+w<2?2:z+w<5?bc[1]:bc[0];
+      }else if(d<B)c=2;
+      else{
+        const v=r-s.y,cv=Math.abs(v-(s.n-1)/2),half=(s.n-1)/2;
+        if(!s.big){ // ara şerit: zikzak, dişli ya da küçük motif
+          if(v<1||v===s.n-1)c=5;
+          else if(s.t===0){const z=Math.abs(Math.round(u)%8-4)+2;c=Math.abs(v-z)<2?s.a:v<z?s.bg:s.b}
+          else if(s.t===1)c=(Math.floor(u/3)+Math.floor(v/3))%2?s.a:s.bg;
+          else{const p=Math.round(u)%8;c=Math.abs(p-4)+cv<3?s.a:Math.abs(p-4)+cv<4.5?s.b:s.bg}
+        }else{ // madalyon: basamaklı halkalar, uçlarda çengel, ortada motif
+          const su=Math.floor(u/2)*2,sv=Math.floor(cv/2)*2,R=half-2,X=fw*.8;
+          const q=s.k===0?su/X+sv/R:s.k===1?Math.max(sv/R,(su/X+sv/R)*.72):Math.max(su/X,sv/R)*.62+Math.min(su/X,sv/R)*.62;
+          const hook=q>=.92&&q<1.06&&Math.floor((u+cv)/3)%2===0;
+          if(q<.42){const mz=Math.max(1,Math.floor(half*.55/9)),mu=Math.floor((x-mid+4.5*mz)/mz),mv=Math.floor((v-half+4.5*mz)/mz);c=bit(s.m,mu,mv)?s.a:2}
+          else if(q<.5)c=5;else if(q<.68)c=s.b;else if(q<.76)c=2;else if(q<.92)c=s.a;else if(hook)c=s.a;
+          else{const ku=Math.round(u-(fw-8)+4),kv=Math.round(cv-(half-7)+4);c=bit(s.m2,ku,kv)?s.c:s.bg}
+        }
+      }
+      g[r*W+x]=c;
+    }
+  }
+  return g;
+}
+
+/* ---------- sanat eserleri: art.js ---------- */
+function genArt(i){
+  const A=window.YUN_ART,a=A[i%A.length],s=atob(a.d),n=a.W*a.H,g=new Uint8Array(n),mir=Math.floor(i/A.length)%2===1;
+  for(let k=0;k<n;k++){const v=s.charCodeAt(k>>1);g[k]=k&1?v&15:v>>4}
+  if(mir)for(let y=0;y<a.H;y++)g.subarray(y*a.W,(y+1)*a.W).reverse(); // ikinci turda aynadaki hâli
+  return{W:a.W,H:a.H,g,pal:a.pal,title:a.name+' · '+a.by};
+}
+
 function levelDef(n){
-  const rng=mul(n*7919+17);
+  const rng=mul(n*7919+17),nc=colCount(n),name='Bölüm '+n;
+  if(n>=30&&n%10===0&&window.YUN_ART){const a=genArt(n/10-3),pal=compact(a.g,a.pal);return{W:a.W,H:a.H,grid:a.g,pal,name,title:a.title,diff:n,level:n,nc}}
+  if(n>=25&&n%10===5){
+    const W=111,V=92,H=Math.round(V*Math.min(4,2.4+(n-25)/40)),g=genRug(W,H,rng);
+    return{W,H,V,grid:g,pal:compact(g,RUG),name,title:'Uzun halı · çözdükçe yukarıdan devamı gelir',diff:n,level:n,nc};
+  }
   const size=Math.min(170,20+(n-1)*8),W=size,H=Math.max(12,Math.round(size*0.86));
+  if(n>=8&&(n%10===4||n%10===8)){
+    const f=FIGS[(Math.floor(n/10)*2+(n%10===8?1:0)-1)%FIGS.length],g=genFig(f,W,H,rng);
+    return{W,H,grid:g,pal:compact(g,f.p),name,title:f.t,diff:n,level:n,nc};
+  }
   const k=Math.min(8,4+Math.floor((n-1)/2));
   let g,pal;
   if(n%3===0){pal=FAIR[(n/3|0)%FAIR.length];const kk=Math.min(k,pal.length);g=genFair(W,H,kk,rng);pal=pal.slice(0,kk)}
   else{pal=THEMES[n%THEMES.length];g=genScene(W,H,k,rng)}
-  return{W,H,grid:g,pal:compact(g,pal),name:'Bölüm '+n,diff:n};
+  return{W,H,grid:g,pal:compact(g,pal),name,diff:n,level:n,nc};
+}
+
+/* ---------- tahta: oyun, makara üretimi ve çözücü aynı kuralları kullanır ---------- */
+// V < H ise resim uzundur: yalnızca V satır görünür, alt satırlar bitince pencere yukarı kayar.
+class Board{
+  constructor({W,H,V=H,grid,pal}){
+    Object.assign(this,{W,H,V,grid,base:0,min:0,atMin:W,left:W*H,gap:Math.max(2,Math.round(V*.06))});
+    this.h=new Int32Array(W);this.sets=pal.map(()=>new Set());
+    for(let x=0;x<W;x++)this.sets[grid[(H-1)*W+x]].add(x);
+  }
+  open(x){this.sets[this.grid[(this.H-1-this.h[x])*this.W+x]].add(x)}
+  pull(c){ // c renginden açıktaki bir ilmeği çek, sütununu döndür
+    const{W,H,V,h}=this;let x=-1;
+    // en geride kalan sütundan başla: resim düzgün çözülür, sonuç çekme sırasına daha az bağlı kalır
+    for(const i of this.sets[c])if(x<0||h[i]<h[x]){x=i;if(h[i]===this.min)break}
+    const o=h[x]++;
+    this.sets[c].delete(x);this.left--;
+    if(h[x]<H&&h[x]<this.base+V)this.open(x);
+    if(o===this.min&&--this.atMin===0){
+      let m=H;for(let i=0;i<W;i++)if(h[i]<m)m=h[i];
+      this.min=m;for(let i=0;i<W;i++)if(h[i]===m)this.atMin++;
+      while(this.base<H-V&&m-this.base>=this.gap){const top=this.base+++V;for(let i=0;i<W;i++)if(h[i]===top)this.open(i)}
+    }
+    return x;
+  }
 }
 
 /* ---------- makaralar: her rengin toplam kapasitesi = o rengin ilmek sayısı ---------- */
 // Makaralar bölümün sanal bir oynanışından çıkar: sırası ihtiyaç sırası, kapasitesi o anda çekilen ilmek kadar.
 function simulate(def,minCap,maxCap,slotsN){
-  const{W,H,grid,pal}=def,K=pal.length,h=new Int32Array(W),sets=pal.map(()=>new Set());
-  for(let x=0;x<W;x++)sets[grid[(H-1)*W+x]].add(x);
-  const slots=[],seq=[];let left=W*H;
-  while(left>0){
+  const b=new Board(def),{sets}=b,slots=[],seq=[];
+  while(b.left>0){
     let moved=true;
     while(moved){
       moved=false;
       for(let i=slots.length-1;i>=0;i--){
         const sp=slots[i],set=sets[sp.c];
-        if(set.size&&sp.cap<maxCap){const x=set.values().next().value,y=H-1-h[x];set.delete(x);h[x]++;if(h[x]<H)sets[grid[(y-1)*W+x]].add(x);sp.cap++;left--;moved=true}
+        if(set.size&&sp.cap<maxCap){b.pull(sp.c);sp.cap++;moved=true}
         if(sp.cap>=maxCap||(!set.size&&sp.cap>=minCap))slots.splice(i,1);
       }
     }
-    if(!left)break;
+    if(!b.left)break;
     if(slots.length>=slotsN){let bi=0;slots.forEach((s,i)=>{if(s.cap>slots[bi].cap)bi=i});slots.splice(bi,1)}
     let best=-1,bs=0;
-    for(let c=0;c<K;c++)if(sets[c].size>bs&&!slots.some(s=>s.c===c)){bs=sets[c].size;best=c}
+    sets.forEach((s,c)=>{if(s.size>bs&&!slots.some(q=>q.c===c)){bs=s.size;best=c}});
     const sp={c:best,cap:0};slots.push(sp);seq.push(sp);
   }
   return seq;
 }
 // Çözücü: sıkışınca öndeki makaralardan, açıkta en çok ilmeği olan rengi alır. Çözebiliyorsa bölüm adil.
-function solvable(def,cols0,slotsN){
-  const{W,H,grid,pal}=def,h=new Int32Array(W),sets=pal.map(()=>new Set()),cols=cols0.map(c=>c.slice());
-  for(let x=0;x<W;x++)sets[grid[(H-1)*W+x]].add(x);
-  const slots=[];let left=W*H;
-  while(left>0){
+// eye=true: sırayı bilmeyen oyuncu gibi yalnızca ekranda görünen ilk 4 makaraya bakar.
+// jit: slotların çekme sırasını ve hızını değiştirir; gerçek oyundaki zamanlama farklarını taklit eder.
+function solvable(def,cols0,slotsN,eye,jit){
+  const b=new Board(def),{sets}=b,cols=cols0.map(c=>c.slice()),slots=[];
+  while(b.left>0){
     let moved=true;
     while(moved){
       moved=false;
       for(let i=slots.length-1;i>=0;i--){
-        const sp=slots[i],set=sets[sp.c];
-        if(set.size&&sp.rem>0){const x=set.values().next().value,y=H-1-h[x];set.delete(x);h[x]++;if(h[x]<H)sets[grid[(y-1)*W+x]].add(x);sp.rem--;left--;moved=true}
+        const sp=slots[i];
+        for(let k=jit?1+Math.floor(jit()*40):1;k-->0&&sets[sp.c].size&&sp.rem>0;){b.pull(sp.c);sp.rem--;moved=true}
         if(sp.rem===0)slots.splice(i,1);
       }
     }
-    if(!left)return true;
+    if(!b.left)return true;
     if(slots.length>=slotsN)return false;
     let bi=-1,bs=0,bo=1e9;
-    for(let i=0;i<5;i++){const f=cols[i][0];if(!f||slots.some(s=>s.c===f.c))continue;const n=sets[f.c].size;if(n>bs||(n===bs&&n>0&&f.o<bo)){bs=n;bo=f.o;bi=i}}
-    if(bi<0){for(let i=0;i<5;i++){const f=cols[i][0];if(f&&f.o<bo){bo=f.o;bi=i}}}
+    cols.forEach((c,i)=>{const f=c[0];if(!f||slots.some(s=>s.c===f.c))return;const n=sets[f.c].size;if(!n)return;
+      let t=f.o; // aynı renkte iki seçenek varsa: çözücü sırayı bilir, oyuncu altındakine ve sütunun uzunluğuna bakar
+      if(eye){let k=1;while(k<4&&k<c.length&&!(c[k].c!==f.c&&sets[c[k].c].size))k++;t=k*20-Math.min(19,c.length/5)}
+      if(n>bs||(n===bs&&t<bo)){bs=n;bo=t;bi=i}});
+    if(bi<0)bo=1e9;
+    if(bi<0&&eye)cols.forEach((c,i)=>{ // işe yarar renge en az makarayla ulaşan sütun
+      if(!c.length)return;let k=0;while(k<4&&k<c.length&&!(sets[c[k].c].size&&!slots.some(s=>s.c===c[k].c)))k++;
+      const v=k*10-Math.min(9,c.length/9);if(v<bo){bo=v;bi=i}
+    });
+    if(bi<0)cols.forEach((c,i)=>{const f=c[0];if(f&&f.o<bo){bo=f.o;bi=i}});
     if(bi<0)return false;
     const f=cols[bi].shift();slots.push({c:f.c,rem:f.cap});
   }
   return true;
 }
-function deal(seq,d,k,rng){
+function deal(seq,d,k,rng,nc){
   const s=seq.slice(),sw=Math.min(0.5,0.05*d)*k,win=1+Math.min(3,Math.floor(d/5));
   for(let i=0;i<s.length-1;i++)if(rng()<sw){const j=Math.min(s.length-1,i+1+Math.floor(rng()*win));[s[i],s[j]]=[s[j],s[i]]}
-  const cols=[[],[],[],[],[]],spread=Math.min(3,d/4)*k;
+  const cols=Array.from({length:nc},()=>[]),spread=Math.min(3,d/4)*k;
   s.forEach((x,i)=>{
-    let ci=i%5;
-    if(spread>0){let bv=1e9;for(let c=0;c<5;c++){const v=cols[c].length+rng()*spread;if(v<bv){bv=v;ci=c}}}
+    let ci=i%nc;
+    if(spread>0){let bv=1e9;for(let c=0;c<nc;c++){const v=cols[c].length+rng()*spread;if(v<bv){bv=v;ci=c}}}
     cols[ci].push(x);
   });
   return cols;
 }
+// Çok parçalı resimlerde art arda gelen aynı renk makaraları birleştir; bölüm 4 slotla çözülür kaldığı sürece.
+function mergeSpools(def,seq,maxCap,nc){
+  const even=s=>{const c=Array.from({length:nc},()=>[]);s.forEach((x,i)=>c[i%nc].push({...x,o:i}));return c};
+  const merge=(s,win,from,to)=>{
+    const r=s.map(x=>({...x}));
+    for(let i=from;i<to;i++)for(let j=i+1,k=0;r[i]&&j<r.length&&k<win;j++){if(!r[j])continue;k++;if(r[j].c===r[i].c&&r[i].cap+r[j].cap<=maxCap){r[i].cap+=r[j].cap;r[j]=null}}
+    return r.filter(Boolean);
+  };
+  for(const win of[14,9,6,4,2])for(let part=seq.length,a=0;part>=8;part=part>>1)for(a=0;a<seq.length;a+=part){
+    const t=merge(seq,win,a,Math.min(seq.length,a+part));if(t.length<seq.length&&solvable(def,even(t),4))seq=t;
+  }
+  return seq;
+}
+// İlk 200 bölümün dizilişi levels.js'te hazır (önceden aranıp sınandı); sonrası ve kendi resimlerin burada üretilir.
+function storedSpools(def){
+  const t=window.YUN_LEVELS&&def.level&&window.YUN_LEVELS[def.level-1];if(!t)return null;
+  const cols=t.split('|').map(c=>(c.match(/.../g)||[]).map(q=>({c:+q[0],cap:parseInt(q.slice(1),36)})));
+  // tarayıcılar arası küçük yuvarlama farkı bir iki ilmeği değiştirebilir: toplamları eşitle
+  const dif=new Array(def.pal.length).fill(0);for(const c of def.grid)dif[c]++;
+  for(const c of cols)for(const s of c){if(s.c>=dif.length)return null;dif[s.c]-=s.cap}
+  for(let c=0;c<dif.length;c++)if(dif[c]){
+    if(Math.abs(dif[c])>40)return null;
+    const s=cols.flat().filter(q=>q.c===c).sort((a,b)=>b.cap-a.cap)[0];if(!s||s.cap+dif[c]<1)return null;s.cap+=dif[c];
+  }
+  return cols;
+}
 function makeSpools(def){
-  const{W,H,pal}=def,d=def.diff,total=W*H,rng=mul(d*31+W*7+3);
-  const S=Math.min(75,Math.max(pal.length*2,9+d*3)),avg=total/S;
-  const seq=simulate(def,Math.max(1,Math.floor(avg*0.35)),Math.ceil(avg*1.5),4).map((x,o)=>({c:x.c,cap:x.cap,o}));
-  // zorluk: sırayı biraz karıştır, sütunlara dengesiz dağıt; çözücü geçemezse karışıklığı azaltıp tekrar dene
-  for(let a=0;a<6;a++){const cols=deal(seq,d,1-a/6,rng);if(solvable(def,cols,4))return cols}
-  return deal(seq,d,0,rng);
+  const ready=storedSpools(def);if(ready)return ready;
+  const{W,H,V=H,pal,nc=5}=def,d=def.diff,total=W*H,rng=mul(d*31+W*7+3);
+  const S=Math.min(V<H?110:75,Math.max(pal.length*2,9+d*3)),avg=total/S;
+  let seq=simulate(def,Math.max(1,Math.floor(avg*0.35)),Math.ceil(avg*1.5),4).map(x=>({c:x.c,cap:x.cap}));
+  if(V<H||seq.length>95)seq=mergeSpools(def,seq,V<H?Math.min(990,Math.ceil(avg*2.2)):Math.ceil(avg*1.7),nc);
+  seq=seq.map((x,o)=>({...x,o}));
+  // zorluk: sırayı biraz karıştır, sütunlara dengesiz dağıt; çözücü 4 slotla geçemezse karışıklığı azaltıp tekrar dene
+  // ve ekrana bakarak oynayan sanal oyuncu, bölümün verdiği slotlarla bitirebilmeli
+  const eye=4+slotRights(d);let fair=null;
+  for(let a=0;a<24;a++){
+    const cols=deal(seq,d,1-Math.floor(a/4)/6,rng,nc);
+    if(solvable(def,cols,4)){if([0,1,2].every(j=>solvable(def,cols,eye,true,j?mul(j*97+a):null)))return cols;fair=fair||cols}
+  }
+  return fair||deal(seq,d,0,rng,nc);
 }
 
 /* ---------- çizim parçaları ---------- */
@@ -351,7 +563,8 @@ class Main extends Phaser.Scene{
     const def=G.custom||levelDef(G.level);this.def=def;
     this.W=def.W;this.H=def.H;this.grid=def.grid;this.pal=def.pal;
     this.state='play';this.extraLeft=slotRights(G.level);this.panel=null;this.mode=null;this.slotZones=[];
-    this.total=this.W*this.H;this.left=this.total;this.rate=Math.max(40,this.total/12);this.lastPct=-1;this.burstTint=0xffffff;
+    this.V=def.V||def.H;this.nc=def.nc||5;
+    this.total=this.W*this.H;this.left=this.total;this.rate=Math.max(40,this.total/(this.V<this.H?22:12));this.lastPct=-1;this.burstTint=0xffffff;
     this.drawBg();this.buildPicture();this.buildLens();this.buildHud();
     this.slots=[null,null,null,null,null];
     this.slotG=this.add.graphics().setDepth(3);
@@ -359,9 +572,9 @@ class Main extends Phaser.Scene{
     if(!this.textures.exists('dot')){const g=this.add.graphics();g.fillStyle(0xffffff,1).fillCircle(8,8,8);g.generateTexture('dot',16,16);g.destroy()}
     this.emitter=this.add.particles(0,0,'dot',{speed:{min:120,max:340},angle:{min:200,max:340},gravityY:700,lifespan:700,scale:{start:0.9,end:0},tint:{onEmit:()=>this.burstTint},emitting:false}).setDepth(30);
     this.cols=makeSpools(def).map((col,i)=>col.map(ch=>Object.assign(this.makeSpool(ch),{home:i})));
-    this.more=[0,1,2,3,4].map(i=>this.add.text(colX(i),1168,'',{fontFamily:FONT,fontSize:'24px',fontStyle:'800',color:'#8a5a6c'}).setOrigin(0.5).setDepth(4));
+    this.more=this.cols.map((_,i)=>this.add.text(colX(i,this.nc),1168,'',{fontFamily:FONT,fontSize:'24px',fontStyle:'800',color:'#8a5a6c'}).setOrigin(0.5).setDepth(4));
     this.layoutSlots(false);this.layoutCols(false);
-    for(let i=0;i<5;i++)this.add.zone(colX(i),975,140,420).setInteractive({useHandCursor:true}).on('pointerdown',p=>this.pick(i,p));
+    for(let i=0;i<this.nc;i++)this.add.zone(colX(i,this.nc),975,Math.min(140,colW(this.nc)),420).setInteractive({useHandCursor:true}).on('pointerdown',p=>this.pick(i,p));
     this.modeG=this.add.graphics().setDepth(9);
     this.hint=this.add.container(360,30).setDepth(50).setVisible(false);
     this.hintBg=this.add.graphics();this.hintT=this.add.text(0,-1,'',{fontFamily:FONT,fontSize:'22px',fontStyle:'800',color:'#ffffff'}).setOrigin(0.5);
@@ -370,9 +583,9 @@ class Main extends Phaser.Scene{
     this.slotBtn=this.btn(273,1230,160,62,'+1 Slot',0x2e9e44,()=>this.addSlot(),24);
     this.pickBtn=this.btn(447,1230,160,62,'',0xf28c1c,()=>this.usePick(),24);
     this.backBtn=this.btn(621,1230,160,62,'',0x3f9be0,()=>this.useBack(),24);
-    this.refreshBtns();this.gift();
-    this.input.keyboard&&this.input.keyboard.on('keydown',e=>{const n=+e.key;if(n>=1&&n<=5)this.pick(n-1);else if(e.key==='r'||e.key==='R')this.scene.restart()});
-    window.dispatchEvent(new CustomEvent('yun-level',{detail:{W:this.W,H:this.H,K:this.pal.length,S:this.cols.reduce((a,c)=>a+c.length,0),custom:!!G.custom,level:G.level}}));
+    this.refreshBtns();if(!this.gift()&&def.title)this.showHint(def.title,4000);
+    this.input.keyboard&&this.input.keyboard.on('keydown',e=>{const n=+e.key;if(n>=1&&n<=this.nc)this.pick(n-1);else if(e.key==='r'||e.key==='R')this.scene.restart()});
+    window.dispatchEvent(new CustomEvent('yun-level',{detail:{W:this.W,H:this.H,K:this.pal.length,S:this.cols.reduce((a,c)=>a+c.length,0),custom:!!G.custom,level:G.level,title:def.title}}));
   }
 
   drawBg(){
@@ -383,11 +596,12 @@ class Main extends Phaser.Scene{
   }
 
   buildPicture(){
-    const{W,H,grid,pal}=this,s=Math.max(3,Math.min(28,Math.floor(960/Math.max(W,H))));this.s=s;
+    const{W,V,pal}=this,H=V,s=Math.max(3,Math.min(28,Math.floor(960/Math.max(W,V))));this.s=s;
+    this.board=new Board(this.def);this.h=this.board.h;this.sets=this.board.sets;this.top=this.H-V;
     if(this.textures.exists('pic'))this.textures.remove('pic');
     this.tex=this.textures.createCanvas('pic',W*s,H*s);this.ctx=this.tex.getContext();
-    const st=pal.map(p=>stitch(p,s));this.empty=emptyStitch(s);
-    for(let y=0;y<H;y++)for(let x=0;x<W;x++)this.ctx.drawImage(st[grid[y*W+x]],x*s,y*s);
+    this.st=pal.map(p=>stitch(p,s));this.empty=emptyStitch(s);
+    this.drawRows(0,V);
     this.tex.refresh();
     const sc=Math.min(620/(W*s),520/(H*s)),dw=W*s*sc,dh=H*s*sc,cx=360,cy=348;
     this.px0=cx-dw/2;this.py0=cy-dh/2;this.cell=s*sc;
@@ -395,11 +609,31 @@ class Main extends Phaser.Scene{
     f.fillStyle(0x3a1d2b,0.14).fillRoundedRect(x0-14,y0-8,dw+28,dh+28,10);
     f.fillStyle(0xfbf3e9,1).fillRoundedRect(x0-14,y0-14,dw+28,dh+28,10);
     const rod=y=>{f.fillStyle(0x9c6a3c,1).fillRoundedRect(x0-40,y-9,dw+80,18,9);f.fillStyle(0xd9a066,1).fillRoundedRect(x0-40,y-9,dw+80,10,6);f.fillStyle(0xf3e7d6,1).fillCircle(x0-44,y,12).fillCircle(x0+dw+44,y,12)};
-    rod(y0-18);rod(y0+dh+18);
+    rod(y0+dh+18);
+    if(this.V<this.H){this.roll=this.add.graphics().setDepth(3);this.rollBox=[x0,y0,dw];this.drawRoll()}else rod(y0-18);
     this.add.image(cx,cy,'pic').setScale(sc).setDepth(2);
-    this.h=new Int32Array(W);
-    this.sets=pal.map(()=>new Set());
-    for(let x=0;x<W;x++)this.sets[grid[(H-1)*W+x]].add(x);
+  }
+
+  // ekrandaki a..b satırlarını boya (yeni açılan satırlarda çekilmiş ilmek olmaz)
+  drawRows(a,b){
+    const{W,s,top,grid}=this;
+    for(let r=a;r<b;r++)for(let x=0;x<W;x++)this.ctx.drawImage(this.st[grid[(top+r)*W+x]],x*s,r*s);
+  }
+
+  // uzun halı: ekrandaki görüntüyü aşağı kaydır, üstten yalnızca yeni satırları çiz
+  scrollTo(top){
+    const d=this.top-top,{s,W,V}=this;this.top=top;
+    this.ctx.drawImage(this.tex.canvas,0,0,W*s,(V-d)*s,0,d*s,W*s,(V-d)*s);
+    this.drawRows(0,d);this.drawRoll();
+  }
+
+  // üstteki rulo, kalan halı kadar kalın
+  drawRoll(){
+    const g=this.roll,[x,y,w]=this.rollBox,t=12+30*this.top/(this.H-this.V),c=this.pal.map(hexInt);g.clear();
+    g.fillStyle(0x9c6a3c,1).fillRoundedRect(x-40,y-8-t/2-5,w+80,10,5);
+    g.fillStyle(c[0],1).fillRoundedRect(x-8,y-6-t,w+16,t,Math.min(12,t/2));
+    for(let i=0;i<14;i++)g.fillStyle(c[1+i%(c.length-1)],1).fillRect(x+(i+.3)*w/14,y-6-t,w/36,t);
+    g.fillStyle(0xffffff,0.22).fillRoundedRect(x-6,y-4-t,w+12,t*.28,3);g.fillStyle(0x000000,0.25).fillRect(x,y-6,w,6);
   }
 
   // büyüteç: küçük bir canvas'a yalnızca merceğe giren ilmekler büyük ve net çizilir
@@ -415,7 +649,7 @@ class Main extends Phaser.Scene{
   }
 
   updateLens(){
-    const p=this.input.activePointer,{W,H,cell}=this,touch=p.wasTouch;
+    const p=this.input.activePointer,{W,V:H,cell,top}=this,touch=p.wasTouch;
     const inside=(x,y)=>x>=this.px0&&y>=this.py0&&x<this.px0+W*cell&&y<this.py0+H*cell;
     const on=this.state==='play'&&(touch?p.isDown&&inside(p.downX,p.downY):this.overCanvas)&&inside(p.x,p.y);
     this.lensImg.setVisible(on);this.lensDot.setVisible(on&&touch);
@@ -434,7 +668,7 @@ class Main extends Phaser.Scene{
     const ox=Math.round(r-gx*z),oy=Math.round(r-gy*z);
     for(let y=Math.max(0,Math.floor(gy-n));y<=Math.min(H-1,Math.floor(gy+n));y++)
       for(let x=Math.max(0,Math.floor(gx-n));x<=Math.min(W-1,Math.floor(gx+n));x++)
-        c.drawImage(y>H-1-this.h[x]?this.lensEmpty:this.lensSt[this.grid[y*W+x]],ox+x*z,oy+y*z);
+        c.drawImage(top+y>this.H-1-this.h[x]?this.lensEmpty:this.lensSt[this.grid[(top+y)*W+x]],ox+x*z,oy+y*z);
     c.restore();
     c.lineWidth=9;c.strokeStyle='#9c6a3c';c.beginPath();c.arc(r,r,r-6,0,Math.PI*2);c.stroke();
     c.lineWidth=4;c.strokeStyle='#f3e7d6';c.beginPath();c.arc(r,r,r-7,0,Math.PI*2);c.stroke();
@@ -490,8 +724,8 @@ class Main extends Phaser.Scene{
       col.forEach((sp,j)=>{
         const vis=j<4,y=vis?rowY(j):rowY(3)+60,s=j===0?1:0.84,a=vis?(j===0?1:0.9):0;
         this.tweens.killTweensOf(sp.obj);
-        if(anim)this.tweens.add({targets:sp.obj,x:colX(i),y,scale:s,alpha:a,duration:220,ease:'Quad.Out'});
-        else sp.obj.setPosition(colX(i),y).setScale(s).setAlpha(a);
+        if(anim)this.tweens.add({targets:sp.obj,x:colX(i,this.nc),y,scale:s,alpha:a,duration:220,ease:'Quad.Out'});
+        else sp.obj.setPosition(colX(i,this.nc),y).setScale(s).setAlpha(a);
       });
       this.more[i].setText(col.length>4?'+'+(col.length-4):'');
     });
@@ -512,10 +746,11 @@ class Main extends Phaser.Scene{
   }
 
   gift(){
-    if(!dailyGift())return;
+    if(!dailyGift())return false;
     this.refreshBtns();
     if(this.state==='fail'){this.panel&&this.panel.destroy();this.panel=null;this.fail()}
     if(!this.mode)this.showHint('Günlük hediye: +3 Seç, +3 Geri koy',4000);
+    return true;
   }
 
   refreshBtns(){
@@ -535,7 +770,7 @@ class Main extends Phaser.Scene{
 
   setMode(m){
     this.mode=m;const g=this.modeG;g.clear();g.lineStyle(5,0xffd23f,1);
-    if(m==='pick'){for(let i=0;i<5;i++)g.strokeRoundedRect(colX(i)-66,rowY(0)-56,132,rowY(3)-rowY(0)+108,24);this.showHint('İstediğin makaraya dokun · iptal: Seç')}
+    if(m==='pick'){const hw=Math.min(66,colW(this.nc)/2-3);for(let i=0;i<this.nc;i++)g.strokeRoundedRect(colX(i,this.nc)-hw,rowY(0)-56,hw*2,rowY(3)-rowY(0)+108,24);this.showHint('İstediğin makaraya dokun · iptal: Seç')}
     else if(m==='back'){this.slots.forEach((_,i)=>{const p=this.slotPos(i);g.strokeRoundedRect(p.x-p.w/2-5,p.y-p.w/2-5,p.w+10,p.w+10,20)});this.showHint('Sütuna geri gidecek makaraya dokun')}
     else this.hint.setVisible(false);
     this.refreshBtns();
@@ -572,14 +807,12 @@ class Main extends Phaser.Scene{
     if(this.mode)this.setMode(this.mode);else this.refreshBtns();
   }
 
-  unravel(x){
-    const W=this.W,H=this.H,y=H-1-this.h[x];
-    this.ctx.drawImage(this.empty,x*this.s,y*this.s);
-    this.sets[this.grid[y*W+x]].delete(x);
-    this.h[x]++;
-    if(this.h[x]<H)this.sets[this.grid[(y-1)*W+x]].add(x);
+  unravel(c){
+    const b=this.board,x=b.pull(c),y=this.H-b.h[x];
+    this.ctx.drawImage(this.empty,x*this.s,(y-this.top)*this.s);
+    const top=this.H-this.V-b.base;if(top!==this.top)this.scrollTo(top);
     this.left--;this.dirty=true;
-    return y;
+    return[x,y];
   }
 
   update(time,dt){
@@ -594,7 +827,7 @@ class Main extends Phaser.Scene{
     // slotlar sırayla birer ilmek çeker: iplikler aynı anda akar, çözülme sırası adil kalır
     for(let more=true;more;){
       more=false;
-      for(const e of q){const sp=e.sp,set=this.sets[sp.c];if(e.n>0&&sp.rem>0&&set.size){const x=set.values().next().value;sp.py=this.unravel(x);sp.px=x;sp.rem--;e.n--;e.got++;more=true}}
+      for(const e of q){const sp=e.sp,set=this.sets[sp.c];if(e.n>0&&sp.rem>0&&set.size){[sp.px,sp.py]=this.unravel(sp.c);sp.rem--;e.n--;e.got++;more=true}}
     }
     for(const e of q)if(e.got){e.sp.lastT=time;e.sp.txt.setText(String(e.sp.rem));if(e.sp.rem<=0)this.complete(e.i)}
     if(this.dirty){
@@ -611,7 +844,7 @@ class Main extends Phaser.Scene{
     const g=this.lines;g.clear();
     for(const sp of this.slots){
       if(!sp||t-sp.lastT>140)continue;
-      const ax=this.px0+(sp.px+0.5)*this.cell,ay=this.py0+(sp.py+0.5)*this.cell,bx=sp.obj.x,by=sp.obj.y-8,cx=ax,cy=by-14;
+      const ax=this.px0+(sp.px+0.5)*this.cell,ay=this.py0+(sp.py-this.top+0.5)*this.cell,bx=sp.obj.x,by=sp.obj.y-8,cx=ax,cy=by-14;
       g.lineStyle(4,sp.col,1).beginPath().moveTo(ax,ay);
       for(let k=1;k<=16;k++){const u=k/16,v=1-u;g.lineTo(v*v*ax+2*v*u*cx+u*u*bx,v*v*ay+2*v*u*cy+u*u*by)}
       g.strokePath();
@@ -631,7 +864,7 @@ class Main extends Phaser.Scene{
     G.bonus.pick++;G.bonus.back++;saveBonus();this.refreshBtns();
     const wasCustom=!!G.custom;
     if(!wasCustom){G.level++;save()}
-    this.time.delayedCall(450,()=>this.showPanel('Harika!',this.total.toLocaleString('tr-TR')+' ilmek çözüldü.\nBonus: +1 Seç, +1 Geri koy'+(!wasCustom&&slotRights(G.level)>slotRights(G.level-1)?'\nArtık her bölümde '+slotRights(G.level)+' slot hakkın var!':''),[
+    this.time.delayedCall(450,()=>this.showPanel('Harika!',this.total.toLocaleString('tr-TR')+' ilmek çözüldü.'+(this.def.title&&!this.def.V?'\n'+this.def.title:'')+'\nBonus: +1 Seç, +1 Geri koy'+(!wasCustom&&slotRights(G.level)>slotRights(G.level-1)?'\nArtık her bölümde '+slotRights(G.level)+' slot hakkın var!':'')+(!wasCustom&&colCount(G.level)>colCount(G.level-1)?'\nArtık '+colCount(G.level)+' sıra makara var!':''),[
       {t:wasCustom?'Bölümlere dön':'Sonraki bölüm',f:0x2e9e44,cb:()=>{G.custom=null;this.scene.restart()}}
     ]));
   }
@@ -646,11 +879,11 @@ class Main extends Phaser.Scene{
   }
 
   showPanel(title,sub,btns){
-    const ex=sub.split('\n').length>2?44:0,h=250+ex+btns.length*86,top=640-h/2;
+    const s=this.add.text(360,0,sub,{fontFamily:FONT,fontSize:'26px',color:'#7b5566',align:'center',wordWrap:{width:500}}).setOrigin(0.5);
+    const ex=Math.max(0,s.height-64),h=250+ex+btns.length*86,top=640-h/2;s.setY(top+145+ex/2);
     const dim=this.add.rectangle(360,640,720,1280,0x2a1020,0.55).setInteractive();
     const g=this.add.graphics();g.fillStyle(0xfff7fa,1).fillRoundedRect(80,top,560,h,34);
     const t=this.add.text(360,top+70,title,{fontFamily:FONT,fontSize:'56px',fontStyle:'800',color:'#3a1d2b'}).setOrigin(0.5);
-    const s=this.add.text(360,top+145+ex/2,sub,{fontFamily:FONT,fontSize:'26px',color:'#7b5566',align:'center',wordWrap:{width:460}}).setOrigin(0.5);
     const items=[dim,g,t,s];
     btns.forEach((b,i)=>items.push(this.btn(360,top+235+ex+i*86,400,70,b.t,b.f,b.cb)));
     this.panel=this.add.container(0,0,items).setDepth(100).setAlpha(0);
@@ -687,7 +920,7 @@ const restart=()=>{const s=G.game&&G.game.scene.getScene('main');if(s)s.scene.re
 addEventListener('yun-level',e=>{
   const d=e.detail;
   $('lvName').textContent=d.custom?'Senin resmin':'Bölüm '+d.level;
-  $('lvStat').textContent=d.W+'×'+d.H+' = '+(d.W*d.H).toLocaleString('tr-TR')+' ilmek · '+d.K+' renk · '+d.S+' makara';
+  $('lvStat').textContent=(d.title?d.title.split(' · çöz')[0]+' · ':'')+d.W+'×'+d.H+' = '+(d.W*d.H).toLocaleString('tr-TR')+' ilmek · '+d.K+' renk · '+d.S+' makara';
 });
 const go=n=>{G.custom=null;G.level=Math.max(1,n);save();restart()};
 $('prev').addEventListener('click',()=>go(G.level-1));
@@ -702,7 +935,7 @@ $('make').addEventListener('click',async()=>{
     const cv=document.createElement('canvas');cv.width=W;cv.height=H;
     const c=cv.getContext('2d',{willReadFrequently:true});c.imageSmoothingQuality='high';c.drawImage(bmp,0,0,W,H);
     const q=quantize(c.getImageData(0,0,W,H).data,W*H,k),pal=compact(q.idx,q.pal);
-    G.custom={W,H,grid:q.idx,pal,name:'Senin resmin',diff:7};
+    G.custom={W,H,grid:q.idx,pal,name:'Senin resmin',diff:7,nc:colCount(G.level)};
     restart();
     $('upStat').textContent=W+'×'+H+' ilmek, '+pal.length+' renk. İyi oyunlar!';
   }catch(err){$('upStat').textContent='Bu resim okunamadı, başka bir dosya dene.'}

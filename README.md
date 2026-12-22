@@ -1,6 +1,6 @@
 # Yün Çöz
 
-Phaser 3 ile yazılmış örgü çözme bulmacası. Derleme adımı yok; oyunun tamamı `public/index.html` içinde.
+Phaser 3 ile yazılmış örgü çözme bulmacası. Derleme adımı yok; oyun `public/index.html` içinde.
 
 ## Yerelde çalıştırma
 
@@ -19,5 +19,7 @@ Panel yerine komut satırı: `npx wrangler login`, ardından `npm run deploy`.
 ## Dosyalar
 
 - `public/`: oyun, ikonlar, paylaşım görseli (`og.png`) ve Phaser
+- `public/art.js`: telif süresi dolmuş tabloların 8 renkli ilmek ızgaraları
+- `public/levels.js`: 1-200. bölümlerin önceden sınanmış makara dizilişleri. Bölüm üretimi (`levelDef` ve çağırdıkları) değişirse yeniden hesaplanmalı
 - `src/worker.js`: paylaşım etiketlerindeki adresleri sitenin alan adına göre tamamlar
 - `wrangler.jsonc`: Cloudflare ayarları
